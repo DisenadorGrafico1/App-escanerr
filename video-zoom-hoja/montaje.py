@@ -44,7 +44,7 @@ def cuadro(n, N, f):
     return warp(A, -fa * t) * (1 - t) + warp(B, -fb_ * (1 - t)) * t
 def zoom(i, s, blur=0.0, m=5):
     if blur < 1e-3 and abs(s - 1) < 1e-4: return i
-    r = 0; m = m if blur > 1e-3 else 1
+    r = 0; m = max(m, int(blur * 130)) if blur > 1e-3 else 1
     for k in range(m):
         z = s * np.exp(blur * ((k + .5) / m - .5)); M = np.float32([[z, 0, OW / 2 * (1 - z)], [0, z, OH / 2 * (1 - z)]]); r = r + cv2.warpAffine(i, M, (OW, OH), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     return r / m
