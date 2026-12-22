@@ -10,7 +10,8 @@ INI = [0]
 for _, n, _ in ESC[:-1]: INI.append(INI[-1] + n - OV)
 TOTAL = INI[-1] + ESC[-1][1]
 # forma (rx, ry) de la "puerta" por la que asoma la siguiente escala
-PUERTA = [(1., .75), (.34, .62), (.92, .62), (1., .62), (1., .70), (.9, .62), (.86, .52)]
+PUERTA = [(1., .75), (.80, .95), (.92, .62), (1., .62), (1., .70), (.9, .62), (.86, .52)]
+ESC0 = [.24, .62, .24, .24, .24, .24, .24]   # tamaño inicial de la escena entrante
 RV = OUT + "/revelado"
 def sst(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def revelar(a):
@@ -52,7 +53,7 @@ def compuesto(g):
     i = max(k for k in range(len(INI)) if INI[k] <= g); n, N, _ = ESC[i]; f = g - INI[i]; x = cuadro(n, N, f)
     if i > 0 and f < OV:
         p = (f + 1) / (OV + 1); pn, pN, _ = ESC[i - 1]; o = cuadro(pn, pN, g - INI[i - 1]); v = np.sin(np.pi * p) ** 1.2
-        o = zoom(o, np.exp(.55 * p ** 2), .16 * v); s = np.exp(np.log(.24) * (1 - sst(0, .92, p)) ** 1.15); x = zoom(x, s, .13 * v)
+        o = zoom(o, np.exp(.55 * p ** 2), .16 * v); s = np.exp(np.log(ESC0[i - 1]) * (1 - sst(0, .92, p)) ** 1.15); x = zoom(x, s, .13 * v)
         rx, ry = PUERTA[i - 1]; gr = np.exp(1.9 * sst(.35, 1, p)); q = np.sqrt(((XX - OW / 2) / (OW / 2 * s * rx * gr)) ** 2 + ((YY - OH / 2) / (OH / 2 * s * ry * gr)) ** 2)
         al = np.maximum(1 - sst(.30, 1.0, q), sst(.70, .97, p)) * sst(0, .30, p); al = al[..., None]; x = o * (1 - al) + x * al
     # lente: aberración cromática leve, viñeta, nitidez, exposición viva, grano
