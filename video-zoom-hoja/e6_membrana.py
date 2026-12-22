@@ -10,11 +10,14 @@ for x, y, r, _, _ in prot: base = base[np.hypot(base[:, 0] - x, base[:, 1] - y) 
 def wave(x, y, t): return .55 * np.sin(x * .17 + t * .9) + .45 * np.sin(y * .21 - t * .7 + x * .06) + .16 * np.sin(x * .5 + y * .4 + t * 1.6)
 sv, sf = icos(2); nL = len(base)
 hv = [(base, 2.15, .47), (base + rng.normal(0, .2, base.shape), -2.15, .47)]
-HB = np.concatenate([np.c_[b, np.full(nL, z)] for b, z, _ in hv]); wob_ = 1 + .10 * vnoise(sv * 1.7, 1)
-Vh = (HB[:, None] + sv[None] * .50 * wob_[None, :, None]).reshape(-1, 3).astype(np.float32); Fh = (sf[None] + (np.arange(len(HB)) * len(sv))[:, None, None]).reshape(-1, 3)
+HB = np.concatenate([np.c_[b, np.full(nL, z)] for b, z, _ in hv]); 
 Hd = Mat("cabezas"); rc = Hd.attr("rnd"); hc = Hd.ramp(rc, [(0, (.52, .60, .16)), (.45, (.72, .70, .26)), (.8, (.42, .62, .22)), (1, (.86, .62, .24))])
 Hd.done(Hd.mixs(.30, Hd.pbr(hc, .36, Normal=Hd.bump(Hd.noise(3.2, 3), .5, .08), Coat_Weight=.25, Coat_Roughness=.15, Subsurface_Weight=.0), Hd.transl((.80, .85, .28))))
-rnd = np.repeat(rng.random(len(HB)), len(sv)); heads = mesh("cabezas", Vh, Fh, Hd.m, attrs={"rnd": rnd})
+# las cabezas cercanas a la cámara llevan más polígonos
+rh = rng.random(len(HB)); cerca = (HB[:, 2] > 0) & (HB[:, 1] < 15) & (np.abs(HB[:, 0]) < 9); grupos = []
+for sel, sub in ((~cerca, 2), (cerca, 4)):
+    v_, f_ = icos(sub); ii = np.flatnonzero(sel); V_ = (HB[ii][:, None] + v_[None] * .50 * (1 + (.10 if sub == 2 else .03) * vnoise(v_ * 1.7, 1))[None, :, None]).reshape(-1, 3).astype(np.float32)
+    F_ = (f_[None] + (np.arange(len(ii)) * len(v_))[:, None, None]).reshape(-1, 3); grupos.append((mesh("cabezas", V_, F_, Hd.m, attrs={"rnd": np.repeat(rh[ii], len(v_))}), V_, ii, len(v_)))
 near = base[(base[:, 1] < 6) | (cKDTree([[p[0], p[1]] for p in prot]).query(base)[0] < 5.2)]
 parts = []
 for x, y in near:
@@ -65,11 +68,12 @@ im.m.cycles.emission_sampling = "NONE"
 world([(0, (.01, .03, .02)), (.47, (.02, .07, .04)), (.56, (.10, .24, .09)), (1, (.55, .70, .42))], .55, (2.2, .5, .7, (.8, 1, .4), .8))
 sun((.70, .25, -.55), 4.6, (1, .88, .64), .05); sun((-.3, -.8, -.30), 2.2, (.62, 1, .55), .15); area((-10, -6, 10), (0, 10, 0), 6, 900, (.6, .9, 1))
 cam = Cam(36); T = np.array([prot[0][0] + .55, prot[0][1] - 1.35, 3.1])
-HBr = np.repeat(HB, len(sv), 0)[:, :2]; ph = rng.uniform(0, 50, (len(HB), 1))
+ph = rng.uniform(0, 50, (len(HB), 1))
 def upd(f):
     t = f / FPS
     j = np.stack([np.sin(t * (3.1 + ph[:, 0] % 1.7) + ph[:, 0]), np.cos(t * (2.7 + ph[:, 0] % 2.1) + 2 * ph[:, 0]), np.sin(t * 2.2 + 3 * ph[:, 0])], 1) * [.09, .09, .12]
-    V = Vh + np.repeat(j, len(sv), 0).astype(np.float32); V[:, 2] += wave(HBr[:, 0], HBr[:, 1], t).astype(np.float32); heads.data.vertices.foreach_set("co", V.ravel()); heads.data.update()
+    j[:, 2] += wave(HB[:, 0], HB[:, 1], t)
+    for o, V_, ii, m in grupos: o.data.vertices.foreach_set("co", (V_ + np.repeat(j[ii], m, 0).astype(np.float32)).ravel()); o.data.update()
     V = Vt.copy(); V[:, 2] += wave(V[:, 0], V[:, 1], t).astype(np.float32); tails.data.vertices.foreach_set("co", V.ravel()); tails.data.update()
     for x, y, rot, os_ in PO:
         z = float(wave(x, y, t)); e = .5; nx = -(wave(x + e, y, t) - z) / e; ny = -(wave(x, y + e, t) - z) / e; q = Vector((nx, ny, 1)).to_track_quat("Z", "Y").to_matrix()
